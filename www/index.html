@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مهامي</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1d2433;--muted:#7b8497;--accent:#4f46e5;--border:#e3e7f0;--danger:#e5484d;--mid:#d97706;--low:#16a34a}
+@media(prefers-color-scheme:dark){:root{--bg:#111521;--card:#1a2032;--text:#e8ecf5;--muted:#8d97ad;--accent:#818cf8;--border:#2a3250;--danger:#f2777a;--mid:#fbbf24;--low:#4ade80}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px}
+h1{margin:8px 0 4px;font-size:26px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+input,select,button{font:inherit;color:var(--text)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px}
+.fld{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);font-size:16px}
+.row{display:flex;gap:8px;margin-top:8px}
+.row>*{flex:1;min-width:0}
+.main{border:0;border-radius:10px;background:var(--accent);color:#fff;padding:12px;font-size:16px}
+.tabs{display:flex;gap:8px;margin:16px 0}
+.tabs button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted)}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.item{display:flex;align-items:center;gap:10px;margin-top:8px}
+.item input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.item .b{flex:1;min-width:0}
+.item .t{font-size:16px;word-break:break-word}
+.item .m{font-size:12px;color:var(--muted);margin-top:2px}
+.item.done .t{text-decoration:line-through;color:var(--muted)}
+.item .time{font-weight:600;font-size:13px;color:var(--accent);flex:none;direction:ltr;text-align:center;line-height:1.3}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid currentColor;margin-inline-start:6px}
+.p3{color:var(--danger)}.p2{color:var(--mid)}.p1{color:var(--low)}
+.del{background:none;border:0;color:var(--danger);font-size:18px;padding:4px 8px}
+.hint{color:var(--muted);text-align:center;padding:24px 0;font-size:14px}
+h3{font-size:15px;margin:18px 0 0;color:var(--muted)}
+.sum{font-size:14px;margin:12px 0 0}
+label{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>مهامي</h1>
+  <div class="sub" id="date"></div>
+  <div class="card">
+    <input class="fld" id="inp" placeholder="أضف مهمة جديدة…" maxlength="200" autocomplete="off">
+    <div class="row">
+      <select class="fld" id="imp"><option value="3">أهمية عالية</option><option value="2" selected>أهمية متوسطة</option><option value="1">أهمية منخفضة</option></select>
+      <select class="fld" id="mins"><option value="15">15 د</option><option value="30" selected>30 د</option><option value="60">ساعة</option><option value="90">ساعة ونصف</option><option value="120">ساعتين</option></select>
+    </div>
+    <div class="row"><input class="fld" type="date" id="due" aria-label="موعد التسليم"><button class="main" id="addBtn">إضافة</button></div>
+  </div>
+  <div class="tabs" id="tabs"><button data-v="plan" class="on">خطة اليوم</button><button data-v="tasks">كل المهام</button></div>
+  <div id="view"></div>
+</div>
+<script>
+var KEY="mahami_tasks_v1",HK="mahami_hours",tasks=[],view="plan",hours={s:"09:00",e:"17:00"};
+try{tasks=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+try{hours=JSON.parse(localStorage.getItem(HK))||hours}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(HK,JSON.stringify(hours))}catch(e){}}
+function el(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n}
+function midnight(){var d=new Date();d.setHours(0,0,0,0);return d}
+function daysTo(s){if(!s)return null;var p=s.split("-");return Math.round((new Date(p[0],p[1]-1,p[2])-midnight())/864e5)}
+function score(t){var s=(t.imp||2)*10,d=daysTo(t.due);if(d!==null)s+=d<0?40:d===0?30:d===1?20:d<=3?12:d<=7?6:2;if((t.mins||30)<=15)s+=2;return s}
+function why(t){var d=daysTo(t.due);if(d!==null&&d<0)return"متأخرة";if(d===0)return"موعدها اليوم";if(d===1)return"موعدها بكرة";if(d!==null&&d<=7)return"موعدها بعد "+d+" أيام";return""}
+function dur(m){return m>=60?(m%60?(m/60).toFixed(1):m/60)+" س":m+" د"}
+function hm(m){var h=Math.floor(m/60),x=m%60;return(h<10?"0":"")+h+":"+(x<10?"0":"")+x}
+function toMin(v){var p=v.split(":");return+p[0]*60+ +p[1]}
+function pending(){return tasks.filter(function(t){return!t.done}).sort(function(a,b){return score(b)-score(a)})}
+var IMP={1:"منخفضة",2:"متوسطة",3:"عالية"};
+function row(t,timeTxt){
+  var li=el("div","card item"+(t.done?" done":""));
+  var cb=el("input");cb.type="checkbox";cb.checked=t.done;cb.onchange=function(){t.done=cb.checked;save();render()};
+  var b=el("div","b"),tt=el("div","t",t.text);
+  var m=el("div","m",dur(t.mins||30)+(t.due?" • "+t.due:""));
+  var tg=el("span","tag p"+(t.imp||2),IMP[t.imp||2]);m.appendChild(tg);
+  var w=why(t);if(w)m.appendChild(el("span","tag p3",w));
+  b.append(tt,m);li.append(cb,b);
+  if(timeTxt)li.insertBefore(el("div","time",timeTxt),b);
+  var d=el("button","del","✕");d.setAttribute("aria-label","حذف");d.onclick=function(){tasks=tasks.filter(function(x){return x.id!==t.id});save();render()};
+  li.appendChild(d);return li;
+}
+function renderPlan(v){
+  var c=el("div","card"),r=el("div","row");
+  var a=el("div");a.appendChild(el("label",null,"بداية العمل"));var s=el("input","fld");s.type="time";s.value=hours.s;
+  var b=el("div");b.appendChild(el("label",null,"نهاية العمل"));var e=el("input","fld");e.type="time";e.value=hours.e;
+  s.onchange=function(){hours.s=s.value||hours.s;save();render()};e.onchange=function(){hours.e=e.value||hours.e;save();render()};
+  a.appendChild(s);b.appendChild(e);r.append(a,b);c.appendChild(r);v.appendChild(c);
+  var st=toMin(hours.s),en=toMin(hours.e),n=new Date(),cur=Math.max(st,Math.ceil((n.getHours()*60+n.getMinutes())/5)*5);
+  var list=pending(),sched=[],later=[],used=0;
+  list.forEach(function(t){var m=t.mins||30;if(cur+m<=en){sched.push({t:t,a:cur,b:cur+m});cur+=m+10;used+=m}else later.push(t)});
+  if(!list.length){v.appendChild(el("div","hint","مفيش مهام متبقية. أضف مهمة وهرتّب لك اليوم تلقائيًا."));return}
+  v.appendChild(el("div","sum",sched.length?"مجدول اليوم: "+sched.length+" مهمة ("+dur(used)+"), مرتبة حسب الأولوية والموعد":"انتهى وقت العمل لليوم. المهام كلها مؤجلة لبكرة."));
+  sched.forEach(function(x){v.appendChild(row(x.t,hm(x.a)+"\n"+hm(x.b)))});
+  if(later.length){v.appendChild(el("h3",null,"مؤجلة لبكرة (مش هتسع اليوم)"));later.forEach(function(t){v.appendChild(row(t))})}
+  v.querySelectorAll(".time").forEach(function(x){x.style.whiteSpace="pre"});
+}
+function renderTasks(v){
+  var l=pending().concat(tasks.filter(function(t){return t.done}));
+  if(!l.length)v.appendChild(el("div","hint","لا توجد مهام"));
+  l.forEach(function(t){v.appendChild(row(t))});
+  if(tasks.some(function(t){return t.done})){var c=el("button","del","مسح المكتمل");c.onclick=function(){tasks=tasks.filter(function(t){return!t.done});save();render()};v.appendChild(c)}
+}
+function render(){var v=document.getElementById("view");v.innerHTML="";(view==="plan"?renderPlan:renderTasks)(v)}
+function add(){
+  var i=document.getElementById("inp"),t=i.value.trim();if(!t)return;
+  tasks.push({id:Date.now(),text:t,done:false,imp:+document.getElementById("imp").value,mins:+document.getElementById("mins").value,due:document.getElementById("due").value});
+  i.value="";document.getElementById("due").value="";save();render();
+}
+document.getElementById("addBtn").onclick=add;
+document.getElementById("inp").onkeydown=function(e){if(e.key==="Enter")add()};
+document.getElementById("tabs").onclick=function(e){var f=e.target.dataset&&e.target.dataset.v;if(!f)return;view=f;Array.prototype.forEach.call(this.children,function(b){b.className=b.dataset.v===f?"on":""});render()};
+document.getElementById("date").textContent=new Date().toLocaleDateString("ar-EG",{weekday:"long",day:"numeric",month:"long"});
+render();
+</script>
+</body>
+</html>
